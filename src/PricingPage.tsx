@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Copy, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Archive, ArchiveRestore, ChevronDown, Copy, Download, FileSpreadsheet, FileText, Pencil, Plus, Presentation, RotateCcw, Star, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { kip, listPrice, num, saving, UNIT_KEYS, unitLabel, type Option, type PriceList, type PricingData, type Tier, type TierInput } from "./pricing";
 import { errText, Field } from "./ui";
+import { exportCsv, exportPptx, exportXlsx, type ExportData } from "./exporter";
+import { PrintSlides } from "./PrintSlides";
 import { fmtDate, L, L2, lang1, lang2, t as tr } from "./i18n";
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -25,6 +27,7 @@ export function PricingPage({ owner }: { owner: boolean }) {
   const [draft, setDraft] = useState<PriceList | null>(null);
   const [editing, setEditing] = useState<{ id: string | null; tier: TierInput } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [exportErr, setExportErr] = useState<string | null>(null);
   useEffect(() => {
     if (q.data && !draft) setDraft(clone(q.data.list));
   }, [q.data, draft]);
@@ -57,13 +60,17 @@ export function PricingPage({ owner }: { owner: boolean }) {
           <h1 style={{ fontSize: 24 }}>{tr("pricing.title")}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>{tr("pricing.intro", { n: draft.yearly_months })}</p>
         </div>
-        {owner && (
-          <div className="row">
-            <button className="btn btn-ghost" disabled={reset.isPending} onClick={() => window.confirm(tr("pricing.resetConfirm", { n: active.length })) && (setMsg(null), reset.mutate())}><RotateCcw size={18} /> {tr("pricing.reset")}</button>
-            <button className="btn btn-primary" onClick={() => setEditing({ id: null, tier: blank() })}><Plus size={18} /> {tr("pricing.newTier")}</button>
-          </div>
-        )}
+        <div className="row">
+          <ExportMenu data={{ list: q.data.list, tiers: active }} dirty={dirty} onError={(m) => { setMsg(null); setExportErr(m); }} />
+          {owner && (
+            <>
+              <button className="btn btn-ghost" disabled={reset.isPending} onClick={() => window.confirm(tr("pricing.resetConfirm", { n: active.length })) && (setMsg(null), reset.mutate())}><RotateCcw size={18} /> {tr("pricing.reset")}</button>
+              <button className="btn btn-primary" onClick={() => setEditing({ id: null, tier: blank() })}><Plus size={18} /> {tr("pricing.newTier")}</button>
+            </>
+          )}
+        </div>
       </div>
+      {exportErr && <div className="alert danger" role="alert">{exportErr}</div>}
       {msg && <div className="alert good" role="status">{msg}</div>}
       {(saveList.error || archive.error || reset.error) && <div className="alert danger" role="alert">{errText(saveList.error ?? archive.error ?? reset.error)}</div>}
 
@@ -248,6 +255,60 @@ function TierEditor({ id, initial, list, onClose, onSaved }: { id: string | null
         </form>
       </aside>
     </>
+  );
+}
+
+/** Export the saved prices and the tiers on sale. Unsaved edits block it: a file must match what is saved. */
+function ExportMenu({ data, dirty, onError }: { data: ExportData; dirty: boolean; onError: (m: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => (document.removeEventListener("mousedown", away), document.removeEventListener("keydown", esc));
+  }, [open]);
+  const endPrint = useCallback(() => setPrinting(false), []);
+
+  const run = async (kind: "xlsx" | "csv" | "pptx" | "pdf") => {
+    setOpen(false);
+    if (dirty) return onError(tr("export.saveFirst"));
+    if (!data.tiers.length) return onError(tr("export.noTiers"));
+    onError(null);
+    if (kind === "pdf") return setPrinting(true);
+    setBusy(true);
+    try {
+      if (kind === "xlsx") await exportXlsx(data);
+      else if (kind === "csv") exportCsv(data);
+      else await exportPptx(data);
+    } catch (e) {
+      onError(tr("export.failed", { err: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="menu" ref={ref}>
+      <button className="btn btn-ghost" aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen((o) => !o)}>
+        <Download size={18} /> {busy ? tr("export.working") : tr("export.button")} <ChevronDown size={16} />
+      </button>
+      {open && (
+        <div className="menu-pop export-pop" role="menu">
+          <div className="mh">{tr("export.heading")}</div>
+          <button className="mi" role="menuitem" onClick={() => void run("xlsx")}><FileSpreadsheet size={18} /> {tr("export.xlsx")}</button>
+          <button className="mi" role="menuitem" onClick={() => void run("csv")}><FileText size={18} /> {tr("export.csv")}</button>
+          <hr />
+          <button className="mi" role="menuitem" onClick={() => void run("pptx")}><Presentation size={18} /> {tr("export.pptx")}</button>
+          <button className="mi" role="menuitem" onClick={() => void run("pdf")}><FileText size={18} /> {tr("export.pdf")}</button>
+        </div>
+      )}
+      {printing && <PrintSlides data={data} onDone={endPrint} />}
+    </div>
   );
 }
 

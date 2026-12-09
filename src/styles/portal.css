@@ -84,3 +84,49 @@
 .p-seg button { color: var(--text-2); min-height: 32px; }
 .p-seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .modal-backdrop { z-index: 200; }
+
+/* Pricing → Export → PDF: two 16:9 slides for the print dialog (PrintSlides.tsx). Hidden on screen. */
+.print-slides { display: none; }
+@page slides { size: 13.333in 7.5in; margin: 0; }
+@media print {
+  body.printing-slides > *:not(.print-slides) { display: none !important; }
+  body.printing-slides { background: #1c1714; margin: 0; }
+  body.printing-slides .print-slides { display: block; }
+}
+.print-slides { --ps-bg: #1c1714; --ps-card: #2b2420; --ps-line: #3a312b; --ps-text: #f5efe6; --ps-muted: #b3a797; --ps-gold: #d9a441;
+  font-family: "Noto Sans", "Noto Sans Lao", sans-serif; color: var(--ps-text); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.print-slides small { display: block; color: var(--ps-muted); font-weight: 400; }
+.ps-slide { page: slides; width: 13.333in; height: 7.5in; box-sizing: border-box; padding: 0.35in 0.5in 0.3in; background: var(--ps-bg); break-after: page; overflow: hidden; display: flex; flex-direction: column; }
+.ps-slide:last-child { break-after: auto; }
+.print-slides .ps-title { font-size: 28pt; font-weight: 600; margin: 0; line-height: 1.3; color: var(--ps-text); font-family: inherit; letter-spacing: 0; }
+.print-slides .ps-title span { font-size: 20pt; color: var(--ps-muted); font-weight: 600; }
+.ps-sub { font-size: 12pt; color: var(--ps-muted); margin: 0.04in 0 0.25in; line-height: 1.4; }
+.ps-features { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 0.3in; flex: 1; }
+.ps-card { background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 0.12in; padding: 0.22in 0.25in; display: flex; flex-direction: column; }
+.ps-card-head { display: flex; gap: 0.15in; align-items: center; }
+.ps-card-head b { font-size: 15pt; font-weight: 600; }
+.ps-card-head small { font-size: 10.5pt; }
+.ps-icon { width: 0.56in; height: 0.56in; border-radius: 50%; background: var(--ps-line); color: var(--ps-gold); display: grid; place-items: center; flex: none; }
+.ps-card ul { margin: 0.16in 0 0; padding-left: 0.2in; font-size: 12pt; line-height: 1.5; }
+.ps-summary { margin: auto 0 0; font-size: 9.5pt; font-style: italic; color: var(--ps-muted); }
+.ps-table { display: grid; gap: 0 0.2in; --rh: 0.4in; margin-bottom: 0.2in; }
+.ps-head { height: 1.42in; box-sizing: border-box; }
+.ps-cell { height: var(--rh); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; font-size: 11pt; line-height: 1.25; }
+.ps-cell small { font-size: 8.5pt; }
+.ps-tier { position: relative; background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 0.12in; padding: 0 0.2in 0.1in; }
+.ps-tier.rec { border: 2px solid var(--ps-gold); }
+.ps-tier .ps-head { padding-top: 0.12in; }
+.ps-name { font-size: 16pt; font-weight: 600; display: block; line-height: 1.3; }
+.ps-head > small { font-size: 10.5pt; }
+.ps-price { margin-top: 0.14in; font-size: 20pt; font-weight: 700; color: var(--ps-gold); line-height: 1.2; }
+.ps-price.custom { font-size: 15pt; font-weight: 600; }
+.ps-price small { font-size: 9.5pt; margin-top: 2px; }
+.ps-tier .val { border-top: 1px solid var(--ps-line); font-weight: 600; font-size: 11.5pt; }
+.ps-badge { position: absolute; top: -0.16in; right: 0.15in; background: var(--ps-gold); color: var(--ps-bg); font-size: 9pt; font-weight: 700; padding: 0.04in 0.14in; border-radius: 0.1in; }
+.ps-fee { margin-top: auto; background: var(--ps-line); border-radius: 0.1in; padding: 0.12in 0.25in; font-size: 13pt; }
+.ps-fee b { color: var(--ps-gold); margin-right: 0.12in; }
+.ps-fee span { color: var(--ps-muted); font-size: 11pt; }
+
+/* Pricing → Export menu: one line per file type. */
+.export-pop { min-width: 320px; }
+.export-pop .mi { white-space: nowrap; }
