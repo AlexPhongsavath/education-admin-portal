@@ -1,0 +1,20 @@
+name: Deploy
+# Tag a release to deploy: git tag v0.1.0 && git push origin v0.1.0  (deploy education-backend first)
+on:
+  push:
+    tags: ["v*"]
+concurrency: deploy-portal
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
