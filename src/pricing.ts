@@ -16,7 +16,6 @@ export interface Option extends Named { key: string; choices: (Named & { price: 
 export interface Feature extends Named { key: string; desc_la: string; desc_en: string; price: number }
 export interface PriceList {
   base: number;
-  min: number;
   included: Units;
   unit_prices: Units;
   options: Option[];
@@ -50,7 +49,7 @@ export function listPrice(p: PriceList, t: Pick<TierInput, "limits" | "options" 
   const options = p.options.reduce((s, o) => s + (o.choices[t.options[o.key] ?? 0]?.price ?? 0), 0);
   const features = p.features.filter((f) => t.features.includes(f.key)).reduce((s, f) => s + f.price, 0);
   const sum = p.base + extras + options + features;
-  return { base: p.base, extras, options, features, sum, monthly: Math.max(p.min, sum) };
+  return { base: p.base, extras, options, features, sum };
 }
 
 export const kip = (n: number) => `${Math.round(n).toLocaleString("en-US")} ₭`;

@@ -241,10 +241,7 @@ function ListEditor({ list, tiers, savedKeys, onChange }: { list: PriceList; tie
   return (
     <div className="list-grid">
       <Panel title="Platform fee" sub="Every school pays this. It covers the public site, classroom, QR attendance and the amounts below.">
-        <div className="form-grid">
-          <Field label="Platform fee per month (₭)"><Num value={list.base} step={50000} label="Platform fee" onChange={(n) => set({ base: n })} /></Field>
-          <Field label="Minimum monthly price (₭)" hint="0 = no minimum."><Num value={list.min} step={50000} label="Minimum monthly price" onChange={(n) => set({ min: n })} /></Field>
-        </div>
+        <Field label="Platform fee per month (₭)"><Num value={list.base} step={50000} label="Platform fee" onChange={(n) => set({ base: n })} /></Field>
       </Panel>
 
       <Panel title="Amounts and extra prices" sub="Included in the platform fee, then the price for each extra one, per month.">
