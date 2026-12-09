@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, Copy, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api";
-import { kip, listPrice, num, saving, UNIT_KEYS, UNIT_LABEL, type Feature, type Option, type PriceList, type PricingData, type Tier, type TierInput } from "./pricing";
+import { kip, listPrice, num, saving, UNIT_KEYS, UNIT_LABEL, type Option, type PriceList, type PricingData, type Tier, type TierInput } from "./pricing";
 import { errText, Field } from "./ui";
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -41,9 +41,9 @@ export function PricingPage({ owner }: { owner: boolean }) {
   if (!q.data || !draft) return <p className="muted">Loading prices…</p>;
   const active = q.data.tiers.filter((t) => !t.archived_at);
   const archived = q.data.tiers.filter((t) => t.archived_at);
-  const savedKeys = { options: new Set(q.data.list.options.map((o) => o.key)), features: new Set(q.data.list.features.map((f) => f.key)) };
-  const blank = (): TierInput => ({ name_en: "", name_la: "", suits_en: null, suits_la: null, limits: { ...draft.included }, options: Object.fromEntries(draft.options.map((o) => [o.key, 0])), features: [], price: draft.base, recommended: false });
-  const asInput = (t: Tier): TierInput => ({ name_en: t.name_en, name_la: t.name_la, suits_en: t.suits_en, suits_la: t.suits_la, limits: { ...t.limits }, options: { ...t.options }, features: [...t.features], price: t.price, recommended: t.recommended });
+  const savedKeys = { options: new Set(q.data.list.options.map((o) => o.key)) };
+  const blank = (): TierInput => ({ name_en: "", name_la: "", suits_en: null, suits_la: null, limits: { ...draft.included }, options: Object.fromEntries(draft.options.map((o) => [o.key, 0])), price: draft.base, recommended: false });
+  const asInput = (t: Tier): TierInput => ({ name_en: t.name_en, name_la: t.name_la, suits_en: t.suits_en, suits_la: t.suits_la, limits: { ...t.limits }, options: { ...t.options }, price: t.price, recommended: t.recommended });
 
   return (
     <div className="stack" style={{ paddingBottom: dirty ? 96 : 0 }}>
@@ -104,7 +104,6 @@ export function PricingPage({ owner }: { owner: boolean }) {
 function TierCard({ t, list, owner, onEdit, onCopy, onArchive }: { t: Tier; list: PriceList; owner: boolean; onEdit: () => void; onCopy: () => void; onArchive: () => void }) {
   const L = listPrice(list, t);
   const pct = saving(L.sum, t.price);
-  const feats = list.features.filter((f) => t.features.includes(f.key));
   return (
     <article className={`card tier${t.recommended ? " rec" : ""}`}>
       <div className="tier-body">
@@ -121,7 +120,6 @@ function TierCard({ t, list, owner, onEdit, onCopy, onArchive }: { t: Tier; list
           {UNIT_KEYS.map((k) => <li key={k}><span>{UNIT_LABEL[k].name}</span><b>{num(t.limits[k])}</b></li>)}
           {list.options.map((o) => <li key={o.key}><span>{o.name_en}</span><b>{o.choices[t.options[o.key] ?? 0]?.name_en ?? "–"}</b></li>)}
         </ul>
-        <div className="row wrap" style={{ gap: 6 }}>{feats.length ? feats.map((f) => <span key={f.key} className="badge">{f.name_en}</span>) : <span className="muted" style={{ fontSize: 14 }}>No extra features</span>}</div>
         {t.suits_en && <p className="muted" style={{ fontSize: 14, margin: 0 }}>Suits: {t.suits_en}</p>}
         <div className="muted" style={{ fontSize: 13 }}>{t.schools === 1 ? "1 school on this tier" : `${t.schools} schools on this tier`}</div>
       </div>
@@ -189,12 +187,6 @@ function TierEditor({ id, initial, list, onClose, onSaved }: { id: string | null
                       <td className="num">{num(o.choices[t.options[o.key] ?? 0]?.price ?? 0)}</td>
                     </tr>
                   ))}
-                  {list.features.map((f) => (
-                    <tr key={f.key}>
-                      <td colSpan={2}><label className="row" style={{ gap: 10, cursor: "pointer" }}><input type="checkbox" className="cb" checked={t.features.includes(f.key)} onChange={(e) => setT({ ...t, features: e.target.checked ? [...t.features, f.key] : t.features.filter((x) => x !== f.key) })} />{f.name_en}</label></td>
-                      <td className={`num${t.features.includes(f.key) ? "" : " muted"}`}>{num(t.features.includes(f.key) ? f.price : 0)}</td>
-                    </tr>
-                  ))}
                 </tbody>
               </table>
             </section>
@@ -205,7 +197,6 @@ function TierEditor({ id, initial, list, onClose, onSaved }: { id: string | null
               <tr><td>Platform fee</td><td>{num(L.base)}</td></tr>
               <tr><td>Extra amounts</td><td>{num(L.extras)}</td></tr>
               <tr><td>Service level</td><td>{num(L.options)}</td></tr>
-              <tr><td>Features</td><td>{num(L.features)}</td></tr>
               <tr className="tot"><td>On the list</td><td>{num(L.sum)}</td></tr>
             </tbody></table>
             <Field label="Tier price, per month (₭)"><Num value={t.price} step={50000} width={170} label="Tier price per month" onChange={(n) => setT({ ...t, price: n })} /></Field>
@@ -232,15 +223,14 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
   return <div className="panel"><h3 style={{ marginBottom: sub ? 2 : 12 }}>{title}</h3>{sub && <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{sub}</p>}{children}</div>;
 }
 
-function ListEditor({ list, tiers, savedKeys, onChange }: { list: PriceList; tiers: Tier[]; savedKeys: { options: Set<string>; features: Set<string> }; onChange: (l: PriceList) => void }) {
+function ListEditor({ list, tiers, savedKeys, onChange }: { list: PriceList; tiers: Tier[]; savedKeys: { options: Set<string> }; onChange: (l: PriceList) => void }) {
   const set = (patch: Partial<PriceList>) => onChange({ ...list, ...patch });
   const setOpt = (i: number, o: Option) => set({ options: list.options.map((x, j) => (j === i ? o : x)) });
-  const setFeat = (i: number, f: Feature) => set({ features: list.features.map((x, j) => (j === i ? f : x)) });
   const usedBy = (pred: (t: Tier) => boolean) => tiers.filter(pred).map((t) => t.name_en);
   const uniqueKey = (base: string, taken: string[]) => { let k = base, n = 2; while (taken.includes(k)) k = `${base}_${n++}`; return k; };
   return (
     <div className="list-grid">
-      <Panel title="Platform fee" sub="Every school pays this. It covers the public site, classroom, QR attendance and the amounts below.">
+      <Panel title="Platform fee" sub="Every school pays this. It covers the whole platform (public site, classroom, QR attendance with GPS, Google sign-in, storage dashboard, custom roles) and the amounts below.">
         <Field label="Platform fee per month (₭)"><Num value={list.base} step={50000} label="Platform fee" onChange={(n) => set({ base: n })} /></Field>
       </Panel>
 
@@ -285,24 +275,6 @@ function ListEditor({ list, tiers, savedKeys, onChange }: { list: PriceList; tie
           })}
           <button type="button" className="btn btn-outline btn-sm" style={{ alignSelf: "start" }} onClick={() => set({ options: [...list.options, { key: uniqueKey("service", list.options.map((x) => x.key)), name_en: "New service level", name_la: "ລະດັບບໍລິການໃໝ່", choices: [{ name_en: "Basic", name_la: "ພື້ນຖານ", price: 0 }] }] })}><Plus size={16} /> Add service level</button>
         </div>
-      </Panel>
-
-      <Panel title="Features" sub="Extras a tier can include, each with a monthly price.">
-        <table className="t lines">
-          <thead><tr><th>Feature (English)</th><th>Feature (Lao)</th><th>Per month (₭)</th><th /></tr></thead>
-          <tbody>{list.features.map((f, i) => {
-            const users = usedBy((t) => t.features.includes(f.key));
-            return (
-              <tr key={i}>
-                <td><input className="input" aria-label="Feature name (English)" value={f.name_en} onChange={(e) => setFeat(i, { ...f, name_en: e.target.value, key: savedKeys.features.has(f.key) ? f.key : uniqueKey(keyFrom(e.target.value), list.features.filter((_, j) => j !== i).map((x) => x.key)) })} /></td>
-                <td><input className="input" lang="lo" aria-label="Feature name (Lao)" value={f.name_la} onChange={(e) => setFeat(i, { ...f, name_la: e.target.value })} /></td>
-                <td><Num value={f.price} step={10000} width={120} label={`${f.name_en} price`} onChange={(n) => setFeat(i, { ...f, price: n })} /></td>
-                <td><button type="button" className="icon-btn" aria-label={`Remove ${f.name_en}`} title={users.length ? `Used by ${users.join(", ")}` : "Remove"} onClick={() => (!users.length || confirmRemove(f.name_en, users)) && set({ features: list.features.filter((_, j) => j !== i) })}><Trash2 size={16} /></button></td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
-        <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 12 }} onClick={() => set({ features: [...list.features, { key: uniqueKey("feature", list.features.map((x) => x.key)), name_en: "New feature", name_la: "ຄຸນສົມບັດໃໝ່", desc_en: "", desc_la: "", price: 0 }] })}><Plus size={16} /> Add feature</button>
       </Panel>
 
       <Panel title="One-time fees and rules">

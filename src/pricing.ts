@@ -13,13 +13,11 @@ export const UNIT_LABEL: Record<UnitKey, { name: string; hint: string }> = {
 
 export interface Named { name_la: string; name_en: string }
 export interface Option extends Named { key: string; choices: (Named & { price: number })[] }
-export interface Feature extends Named { key: string; desc_la: string; desc_en: string; price: number }
 export interface PriceList {
   base: number;
   included: Units;
   unit_prices: Units;
   options: Option[];
-  features: Feature[];
   implementation: number;
   day_rate: number;
   care_pct: number;
@@ -30,7 +28,6 @@ export interface TierInput extends Named {
   suits_en: string | null;
   limits: Units;
   options: Record<string, number>;
-  features: string[];
   price: number;
   recommended: boolean;
 }
@@ -41,15 +38,14 @@ export interface SchoolPlan {
   billing: "monthly" | "yearly";
   starts_at: string | null;
   assigned_at?: string;
-  snapshot: { tier_name_en: string; tier_name_la: string; monthly: number; yearly: number; yearly_months: number; list_price: number; limits: Units; features: string[] };
+  snapshot: { tier_name_en: string; tier_name_la: string; monthly: number; yearly: number; yearly_months: number; list_price: number; limits: Units };
 }
 
-export function listPrice(p: PriceList, t: Pick<TierInput, "limits" | "options" | "features">) {
+export function listPrice(p: PriceList, t: Pick<TierInput, "limits" | "options">) {
   const extras = UNIT_KEYS.reduce((s, k) => s + Math.max(0, (t.limits[k] || 0) - p.included[k]) * p.unit_prices[k], 0);
   const options = p.options.reduce((s, o) => s + (o.choices[t.options[o.key] ?? 0]?.price ?? 0), 0);
-  const features = p.features.filter((f) => t.features.includes(f.key)).reduce((s, f) => s + f.price, 0);
-  const sum = p.base + extras + options + features;
-  return { base: p.base, extras, options, features, sum };
+  const sum = p.base + extras + options;
+  return { base: p.base, extras, options, sum };
 }
 
 export const kip = (n: number) => `${Math.round(n).toLocaleString("en-US")} ₭`;
