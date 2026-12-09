@@ -36,6 +36,9 @@
 .tier-save { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px; }
 .tier-save.good { background: var(--good-soft); color: var(--good); }
 .tier-save.warn { background: var(--warn-soft); color: var(--warn); }
+.tier-once { font-size: 14px; font-weight: 600; color: var(--text); }
+.quote-sec { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
+.quote-sec .qlines tr.tot td { border-bottom: 0; }
 .tier-limits { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .tier-limits li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .tier-limits li span { color: var(--text-2); }
@@ -74,3 +77,9 @@
   .panel { overflow-x: auto; }
   .savebar { flex-direction: column; align-items: stretch; padding: 12px 16px; }
 }
+
+/* language switch on light backgrounds */
+.p-seg { border-color: var(--line-strong); flex: none; }
+.p-seg button { color: var(--text-2); min-height: 32px; }
+.p-seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.modal-backdrop { z-index: 200; }

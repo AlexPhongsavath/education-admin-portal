@@ -43,6 +43,7 @@ export interface Tenant {
   bytes: number;
   last_login: string | null;
   plan: string | null;
+  ends_at: string | null;
   url: string;
 }
 export interface Overview {
@@ -52,4 +53,16 @@ export interface Overview {
   cost: { storage: number; class_a: number; class_b: number; total: number };
 }
 export const fmtSize = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1024))} KB` : "0");
-export const fmtDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "–");
+export { fmtDate } from "./i18n";
+export interface SchoolAdmin {
+  id: string;
+  login_id: string;
+  email: string | null;
+  name_la: string;
+  name_en: string;
+  status: "active" | "inactive";
+  must_change_password: number;
+  locked_until_ms: number | null;
+  last_login_at: string | null;
+  created_at: string;
+}
