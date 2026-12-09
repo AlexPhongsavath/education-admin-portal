@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Check, CircleAlert, Copy, DollarSign, ExternalLink, GraduationCap, Globe, HardDrive, KeyRound, LogOut, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { errText, Field } from "./ui";
+import { PricingPage } from "./Pricing";
+import { kip, type PricingData, type SchoolPlan } from "./pricing";
 import { api, ApiError, fmtDate, fmtSize, getToken, setToken, setUnauthorized, type Admin, type Overview, type Tenant } from "./api";
 
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 const newPin = () => String(Math.floor(100000 + Math.random() * 900000));
 const PRESETS = ["#7a1f2e", "#1f3a68", "#1f5a3d", "#0f6b6b", "#5b2a6e", "#a2462b", "#1f6aa5", "#3a3f44"];
 
@@ -46,6 +48,8 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [page, setPage] = useState<"schools" | "pricing">(location.hash === "#pricing" ? "pricing" : "schools");
+  const go = (p: "schools" | "pricing") => (setPage(p), history.replaceState(null, "", p === "pricing" ? "#pricing" : "#"));
   const rows = (list.data ?? []).filter((x) => !q || `${x.slug} ${x.name_en} ${x.name_la} ${x.domains.join(" ")}`.toLowerCase().includes(q.toLowerCase()));
   const sel = list.data?.find((x) => x.id === open) ?? null;
   return (
@@ -53,12 +57,17 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
       <header className="p-top">
         <div className="inner">
           <span className="p-logo"><GraduationCap size={22} /></span>
-          <div className="p-title" style={{ flex: 1 }}>Education platform<small>Admin portal · *.{me.base_domain}</small></div>
+          <div className="p-title">Education platform<small>Admin portal · *.{me.base_domain}</small></div>
+          <nav className="p-nav" aria-label="Sections" style={{ flex: 1, marginLeft: 16 }}>
+            <button aria-current={page === "schools" ? "page" : undefined} onClick={() => go("schools")}>Schools</button>
+            <button aria-current={page === "pricing" ? "page" : undefined} onClick={() => go("pricing")}>Plans and prices</button>
+          </nav>
           <span className="muted" style={{ fontSize: 14 }}>{me.name} <span className="badge">{me.role}</span></span>
           <button className="icon-btn" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
         </div>
       </header>
       <main className="p-main">
+        {page === "pricing" ? <PricingPage owner={owner} /> : <>
         <div className="kpis">
           <Kpi icon={<Building2 size={16} />} label="Schools" value={ov.data ? String(ov.data.tenants.n) : "–"} sub={ov.data ? `${ov.data.tenants.active ?? 0} active` : ""} />
           <Kpi icon={<Users size={16} />} label="Users, all schools" value={ov.data ? String(ov.data.totals.users) : "–"} />
@@ -74,15 +83,16 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
         </div>
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>School</th><th>Web address</th><th className="num">Users</th><th className="num">Classes</th><th className="num">Storage</th><th>Last sign-in</th><th>Status</th></tr></thead>
+            <thead><tr><th>School</th><th>Web address</th><th className="num">Users</th><th className="num">Classes</th><th className="num">Storage</th><th>Plan</th><th>Last sign-in</th><th>Status</th></tr></thead>
             <tbody>
-              {list.isLoading && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
-              {!list.isLoading && rows.length === 0 && <tr><td colSpan={7} className="muted">No schools yet.</td></tr>}
+              {list.isLoading && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+              {!list.isLoading && rows.length === 0 && <tr><td colSpan={8} className="muted">No schools yet.</td></tr>}
               {rows.map((x) => (
                 <tr key={x.id} onClick={() => setOpen(x.id)} style={{ cursor: "pointer" }}>
                   <td><b>{x.name_en}</b><div className="muted" style={{ fontSize: 13 }} lang="lo">{x.name_la}</div></td>
                   <td><span className="mono">{x.slug}.{me.base_domain}</span>{x.domains.map((d) => <div key={d} className="mono muted">{d}</div>)}</td>
                   <td className="num">{x.users}</td><td className="num">{x.classes}</td><td className="num">{fmtSize(x.bytes)}</td>
+                  <td>{x.plan ?? <span className="muted">None</span>}</td>
                   <td>{fmtDate(x.last_login)}</td>
                   <td>{x.status === "active" ? <span className="status-pill present">Active</span> : <span className="status-pill absent">Suspended</span>}</td>
                 </tr>
@@ -90,6 +100,7 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
             </tbody>
           </table>
         </div>
+        </>}
       </main>
       {creating && <CreateSchool base={me.base_domain} onClose={() => setCreating(false)} onCreated={(id) => (setCreating(false), setOpen(id))} />}
       {sel && <SchoolDrawer t={sel} owner={owner} base={me.base_domain} onClose={() => setOpen(null)} />}
@@ -101,9 +112,6 @@ function Kpi({ icon, label, value, sub }: { icon: ReactNode; label: string; valu
   return <div className="kpi"><div className="lab">{icon} {label}</div><div className="val">{value}</div>{sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}</div>;
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <label className="field"><span className="label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>;
-}
 
 interface SlugCheck {
   ok: boolean;
@@ -237,6 +245,7 @@ function SchoolDrawer({ t, owner, base, onClose }: { t: Tenant; owner: boolean; 
             <button className="btn btn-primary" type="button" onClick={() => (setMsg(null), save.mutate())} disabled={save.isPending}>Save</button>
           </fieldset>
         </section>
+        <PlanSection tenantId={t.id} owner={owner} />
         <section>
           <h3 className="row" style={{ gap: 6 }}><Globe size={16} /> Custom domains</h3>
           {t.domains.length === 0 && <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>None. The school uses {t.slug}.{base}.</p>}
@@ -253,6 +262,55 @@ function SchoolDrawer({ t, owner, base, onClose }: { t: Tenant; owner: boolean; 
         )}
       </aside>
     </>
+  );
+}
+
+/** The school's plan: pick a tier and billing; the tier's limits and price are copied as they are today. */
+function PlanSection({ tenantId, owner }: { tenantId: string; owner: boolean }) {
+  const qc = useQueryClient();
+  const plan = useQuery({ queryKey: ["plan", tenantId], queryFn: () => api<SchoolPlan | null>(`/tenants/${tenantId}/plan`) });
+  const pricing = useQuery({ queryKey: ["pricing"], queryFn: () => api<PricingData>("/pricing") });
+  const [f, setF] = useState<{ tier_id: string; billing: "monthly" | "yearly"; starts_at: string } | null>(null);
+  useEffect(() => {
+    if (plan.isSuccess && !f) setF({ tier_id: plan.data?.tier_id ?? "", billing: plan.data?.billing ?? "monthly", starts_at: plan.data?.starts_at ?? "" });
+  }, [plan.isSuccess, plan.data, f]);
+  const assign = useMutation({
+    mutationFn: () => api<SchoolPlan>(`/tenants/${tenantId}/plan`, { method: "PUT", body: { ...f, starts_at: f?.starts_at || null } }),
+    onSuccess: () => (void qc.invalidateQueries({ queryKey: ["plan", tenantId] }), void qc.invalidateQueries({ queryKey: ["tenants"] }), void qc.invalidateQueries({ queryKey: ["pricing"] })),
+  });
+  const tiers = (pricing.data?.tiers ?? []).filter((x) => !x.archived_at);
+  const cur = plan.data;
+  const live = cur?.tier_id ? pricing.data?.tiers.find((x) => x.id === cur.tier_id) : undefined;
+  const pick = tiers.find((x) => x.id === f?.tier_id);
+  const months = pricing.data?.list.yearly_months ?? 10;
+  return (
+    <section>
+      <h3>Plan</h3>
+      {cur ? (
+        <div className="alert info" style={{ marginBottom: 12 }}>
+          <b>{cur.snapshot.tier_name_en}</b>, billed {cur.billing}: {cur.billing === "yearly" ? `${kip(cur.snapshot.yearly)} a year` : `${kip(cur.snapshot.monthly)} a month`}.
+          {" "}Set {fmtDate(cur.assigned_at ?? null)}{cur.starts_at ? `, starts ${fmtDate(cur.starts_at)}` : ""}.
+          {live && live.price !== cur.snapshot.monthly && <div style={{ marginTop: 6 }}>The tier now costs {kip(live.price)} a month. This school keeps {kip(cur.snapshot.monthly)} until you assign the plan again.</div>}
+        </div>
+      ) : plan.isSuccess && <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>No plan yet.</p>}
+      {owner && f && (
+        <div className="stack">
+          <Field label="Tier">
+            <select className="select" value={f.tier_id} onChange={(e) => setF({ ...f, tier_id: e.target.value })}>
+              <option value="">Choose a tier…</option>
+              {tiers.map((x) => <option key={x.id} value={x.id}>{x.name_en}: {kip(x.price)} a month</option>)}
+            </select>
+          </Field>
+          <div className="form-grid">
+            <Field label="Billing"><select className="select" value={f.billing} onChange={(e) => setF({ ...f, billing: e.target.value as "monthly" | "yearly" })}><option value="monthly">Monthly</option><option value="yearly">Yearly (pay {months} months)</option></select></Field>
+            <Field label="Starts (optional)"><input className="input" type="date" value={f.starts_at} onChange={(e) => setF({ ...f, starts_at: e.target.value })} /></Field>
+          </div>
+          {pick && <p className="muted" style={{ fontSize: 14, margin: 0 }}>{pick.limits.users.toLocaleString("en-US")} users, {pick.limits.teachers} teachers, {pick.limits.gb} GB, {pick.limits.uploads} video uploads a month. {f.billing === "yearly" ? `${kip(pick.price * months)} a year.` : `${kip(pick.price)} a month.`}</p>}
+          {assign.isError && <div className="alert danger">{errText(assign.error)}</div>}
+          <button className="btn btn-primary" style={{ alignSelf: "start" }} disabled={!f.tier_id || assign.isPending} onClick={() => assign.mutate()}>{cur ? "Update plan" : "Assign plan"}</button>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -42,6 +42,7 @@ export interface Tenant {
   classes: number;
   bytes: number;
   last_login: string | null;
+  plan: string | null;
   url: string;
 }
 export interface Overview {
