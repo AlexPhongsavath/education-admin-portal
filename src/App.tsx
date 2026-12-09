@@ -3,7 +3,7 @@ import { Building2, CalendarClock, Check, CircleAlert, Copy, DollarSign, Externa
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { errText, Field, LangSwitch } from "./ui";
 import { PricingPage } from "./PricingPage";
-import { daysUntil, kip, renewTerm, type PricingData, type SchoolPlan } from "./pricing";
+import { daysUntil, kip, renewTerm, UNIT_KEYS, unitLabel, type PricingData, type SchoolPlan, type Units } from "./pricing";
 import { api, fmtDate, fmtSize, getToken, setToken, setUnauthorized, type Admin, type Overview, type SchoolAdmin, type Tenant } from "./api";
 import { getLocale, L, L2, lang1, lang2, t } from "./i18n";
 
@@ -440,15 +440,19 @@ function PlanSection({ tenant, owner }: { tenant: Tenant; owner: boolean }) {
   const qc = useQueryClient();
   const plan = useQuery({ queryKey: ["plan", tenantId], queryFn: () => api<SchoolPlan | null>(`/tenants/${tenantId}/plan`) });
   const pricing = useQuery({ queryKey: ["pricing"], queryFn: () => api<PricingData>("/pricing") });
-  const [f, setF] = useState<{ tier_id: string; billing: "monthly" | "yearly"; starts_at: string; ends_at: string } | null>(null);
+  const [f, setF] = useState<{ tier_id: string; billing: "monthly" | "yearly"; starts_at: string; ends_at: string; price: number; limits: Units | null } | null>(null);
   const [renewing, setRenewing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
-    if (plan.isSuccess && !f) setF({ tier_id: plan.data?.tier_id ?? "", billing: plan.data?.billing ?? "monthly", starts_at: plan.data?.starts_at ?? "", ends_at: plan.data?.ends_at ?? "" });
+    if (plan.isSuccess && !f) setF({ tier_id: plan.data?.tier_id ?? "", billing: plan.data?.billing ?? "monthly", starts_at: plan.data?.starts_at ?? "", ends_at: plan.data?.ends_at ?? "", price: plan.data?.snapshot.custom ? plan.data.snapshot.monthly : 0, limits: plan.data?.snapshot.custom ? plan.data.snapshot.limits : null });
   }, [plan.isSuccess, plan.data, f]);
   const changed = () => (void qc.invalidateQueries({ queryKey: ["plan", tenantId] }), void qc.invalidateQueries({ queryKey: ["tenants"] }), void qc.invalidateQueries({ queryKey: ["pricing"] }));
   const assign = useMutation({
-    mutationFn: () => api<SchoolPlan>(`/tenants/${tenantId}/plan`, { method: "PUT", body: { ...f, starts_at: f?.starts_at || null, ends_at: f?.ends_at || null } }),
+    mutationFn: () => {
+      const custom = tiers.find((x) => x.id === f?.tier_id)?.custom;
+      const { price, limits, ...rest } = f!;
+      return api<SchoolPlan>(`/tenants/${tenantId}/plan`, { method: "PUT", body: { ...rest, starts_at: f?.starts_at || null, ends_at: f?.ends_at || null, ...(custom ? { price, limits } : {}) } });
+    },
     onSuccess: (r) => (changed(), setF((x) => (x ? { ...x, ends_at: r.ends_at ?? "" } : x)), setMsg(t("common.saved"))),
   });
   const renew = useMutation({
@@ -474,7 +478,7 @@ function PlanSection({ tenant, owner }: { tenant: Tenant; owner: boolean }) {
             <b>{getLocale() === "lo" ? cur.snapshot.tier_name_la || cur.snapshot.tier_name_en : cur.snapshot.tier_name_en}</b>
             {cur.billing === "yearly" ? t("plan.billedYearly", { price: kip(cur.snapshot.yearly) }) : t("plan.billedMonthly", { price: kip(cur.snapshot.monthly) })}
             {" "}{cur.starts_at ? t("plan.setStarts", { date: fmtDate(cur.assigned_at ?? null), start: fmtDate(cur.starts_at) }) : t("plan.set", { date: fmtDate(cur.assigned_at ?? null) })}
-            {live && live.price !== cur.snapshot.monthly && <div style={{ marginTop: 6 }}>{t("plan.priceChanged", { now: kip(live.price), old: kip(cur.snapshot.monthly) })}</div>}
+            {live && !live.custom && live.price !== cur.snapshot.monthly && <div style={{ marginTop: 6 }}>{t("plan.priceChanged", { now: kip(live.price), old: kip(cur.snapshot.monthly) })}</div>}
           </div>
           <div className={`alert ${left === null ? "info" : left < 0 ? "danger" : left <= 7 ? "warn" : "good"}`} style={{ marginBottom: 12 }}>
             <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap", gap: 12 }}>
@@ -489,9 +493,9 @@ function PlanSection({ tenant, owner }: { tenant: Tenant; owner: boolean }) {
       {owner && f && (
         <div className="stack">
           <Field label={t("plan.tier")}>
-            <select className="select" value={f.tier_id} onChange={(e) => setF({ ...f, tier_id: e.target.value })}>
+            <select className="select" value={f.tier_id} onChange={(e) => { const nt = tiers.find((x) => x.id === e.target.value); setF({ ...f, tier_id: e.target.value, limits: nt?.custom ? (f.limits ?? { ...nt.limits }) : null }); }}>
               <option value="">{t("plan.choose")}</option>
-              {tiers.map((x) => <option key={x.id} value={x.id}>{L(x, "name")}: {t("per.month", { price: kip(x.price) })}</option>)}
+              {tiers.map((x) => <option key={x.id} value={x.id}>{x.custom ? t("plan.customOption", { name: L(x, "name") }) : `${L(x, "name")}: ${t("per.month", { price: kip(x.price) })}`}</option>)}
             </select>
           </Field>
           <Field label={t("plan.billing")}><select className="select" value={f.billing} onChange={(e) => setF({ ...f, billing: e.target.value as "monthly" | "yearly" })}><option value="monthly">{t("plan.monthly")}</option><option value="yearly">{t("plan.yearly", { n: months })}</option></select></Field>
@@ -500,7 +504,16 @@ function PlanSection({ tenant, owner }: { tenant: Tenant; owner: boolean }) {
             <Field label={t("plan.ends")}><input className="input" type="date" value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} /></Field>
           </div>
           <span className="hint muted" style={{ fontSize: 13, marginTop: -8 }}>{t("plan.endsHint")}</span>
-          {pick && <p className="muted" style={{ fontSize: 14, margin: 0 }}>{t("plan.limits", { users: n(pick.limits.users), teachers: n(pick.limits.teachers), gb: n(pick.limits.gb), uploads: n(pick.limits.uploads) })} {f.billing === "yearly" ? t("per.year", { price: kip(pick.price * months) }) : t("per.month", { price: kip(pick.price) })}.</p>}
+          {pick?.custom && f.limits && (
+            <div className="stack" style={{ gap: 8 }}>
+              <span className="hint muted" style={{ fontSize: 13 }}>{t("plan.customHint")}</span>
+              <Field label={t("plan.customPrice")}><input className="input" type="number" min={0} step="any" value={f.price} onChange={(e) => setF({ ...f, price: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></Field>
+              <div className="form-grid">
+                {UNIT_KEYS.map((k) => <Field key={k} label={unitLabel(k).name}><input className="input" type="number" min={0} step="1" value={f.limits![k]} onChange={(e) => setF({ ...f, limits: { ...f.limits!, [k]: Math.max(0, Math.round(Number(e.target.value) || 0)) } })} /></Field>)}
+              </div>
+            </div>
+          )}
+          {pick && !pick.custom && <p className="muted" style={{ fontSize: 14, margin: 0 }}>{t("plan.limits", { users: n(pick.limits.users), teachers: n(pick.limits.teachers), gb: n(pick.limits.gb), uploads: n(pick.limits.uploads) })} {f.billing === "yearly" ? t("per.year", { price: kip(pick.price * months) }) : t("per.month", { price: kip(pick.price) })}.</p>}
           {assign.isError && <div className="alert danger">{errText(assign.error)}</div>}
           <button className="btn btn-outline" style={{ alignSelf: "start" }} disabled={!f.tier_id || assign.isPending} onClick={() => (setMsg(null), assign.mutate())}>{cur ? t("plan.update") : t("plan.assign")}</button>
         </div>

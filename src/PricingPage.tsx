@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Copy, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { kip, listPrice, num, saving, UNIT_KEYS, unitLabel, type Option, type PriceList, type PricingData, type Tier, type TierInput } from "./pricing";
@@ -37,14 +37,18 @@ export function PricingPage({ owner }: { owner: boolean }) {
     mutationFn: ({ id, archived }: { id: string; archived: boolean }) => api(`/tiers/${id}/archive`, { body: { archived } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["pricing"] }),
   });
+  const reset = useMutation({
+    mutationFn: () => api("/tiers/reset-template", { body: {} }),
+    onSuccess: () => (setMsg(tr("pricing.resetDone")), void qc.invalidateQueries({ queryKey: ["pricing"] })),
+  });
 
   if (q.isError) return <div className="alert danger">{errText(q.error)}</div>;
   if (!q.data || !draft) return <p className="muted">{tr("pricing.loading")}</p>;
   const active = q.data.tiers.filter((t) => !t.archived_at);
   const archived = q.data.tiers.filter((t) => t.archived_at);
   const savedKeys = { options: new Set(q.data.list.options.map((o) => o.key)) };
-  const blank = (): TierInput => ({ name_en: "", name_la: "", suits_en: null, suits_la: null, limits: { ...draft.included }, options: Object.fromEntries(draft.options.map((o) => [o.key, 0])), price: 0, recommended: false });
-  const asInput = (t: Tier): TierInput => ({ name_en: t.name_en, name_la: t.name_la, suits_en: t.suits_en, suits_la: t.suits_la, limits: { ...t.limits }, options: { ...t.options }, price: t.price, recommended: t.recommended });
+  const blank = (): TierInput => ({ name_en: "", name_la: "", suits_en: null, suits_la: null, limits: { ...draft.included }, options: Object.fromEntries(draft.options.map((o) => [o.key, 0])), price: 0, recommended: false, custom: false });
+  const asInput = (t: Tier): TierInput => ({ name_en: t.name_en, name_la: t.name_la, suits_en: t.suits_en, suits_la: t.suits_la, limits: { ...t.limits }, options: { ...t.options }, price: t.price, recommended: t.recommended, custom: t.custom });
 
   return (
     <div className="stack" style={{ paddingBottom: dirty ? 96 : 0 }}>
@@ -53,10 +57,15 @@ export function PricingPage({ owner }: { owner: boolean }) {
           <h1 style={{ fontSize: 24 }}>{tr("pricing.title")}</h1>
           <p className="muted" style={{ margin: "4px 0 0" }}>{tr("pricing.intro", { n: draft.yearly_months })}</p>
         </div>
-        {owner && <button className="btn btn-primary" onClick={() => setEditing({ id: null, tier: blank() })}><Plus size={18} /> {tr("pricing.newTier")}</button>}
+        {owner && (
+          <div className="row">
+            <button className="btn btn-ghost" disabled={reset.isPending} onClick={() => window.confirm(tr("pricing.resetConfirm", { n: active.length })) && (setMsg(null), reset.mutate())}><RotateCcw size={18} /> {tr("pricing.reset")}</button>
+            <button className="btn btn-primary" onClick={() => setEditing({ id: null, tier: blank() })}><Plus size={18} /> {tr("pricing.newTier")}</button>
+          </div>
+        )}
       </div>
       {msg && <div className="alert good" role="status">{msg}</div>}
-      {(saveList.error || archive.error) && <div className="alert danger" role="alert">{errText(saveList.error ?? archive.error)}</div>}
+      {(saveList.error || archive.error || reset.error) && <div className="alert danger" role="alert">{errText(saveList.error ?? archive.error ?? reset.error)}</div>}
 
       <section aria-labelledby="tiers-h">
         <h2 id="tiers-h" className="sec-h">{tr("pricing.tiers")} <span className="muted">{tr("pricing.onSale", { n: active.length })}</span></h2>
@@ -74,7 +83,7 @@ export function PricingPage({ owner }: { owner: boolean }) {
             <summary>{tr("pricing.archived", { n: archived.length })}</summary>
             <table className="t" style={{ marginTop: 8 }}>
               <thead><tr><th>{tr("pricing.colTier")}</th><th className="num">{tr("pricing.colMonthly")}</th><th className="num">{tr("pricing.colSchools")}</th><th /></tr></thead>
-              <tbody>{archived.map((t) => <tr key={t.id}><td><span lang={lang1()}>{L(t, "name")}</span> <span className="muted" lang={lang2()}>{L2(t, "name")}</span></td><td className="num">{kip(t.price)}</td><td className="num">{t.schools}</td><td style={{ textAlign: "right" }}>{owner && <button className="btn btn-outline btn-sm" onClick={() => archive.mutate({ id: t.id, archived: false })}><ArchiveRestore size={16} /> {tr("pricing.unarchive")}</button>}</td></tr>)}</tbody>
+              <tbody>{archived.map((t) => <tr key={t.id}><td><span lang={lang1()}>{L(t, "name")}</span> <span className="muted" lang={lang2()}>{L2(t, "name")}</span></td><td className="num">{t.custom ? tr("tier.custom") : kip(t.price)}</td><td className="num">{t.schools}</td><td style={{ textAlign: "right" }}>{owner && <button className="btn btn-outline btn-sm" onClick={() => archive.mutate({ id: t.id, archived: false })}><ArchiveRestore size={16} /> {tr("pricing.unarchive")}</button>}</td></tr>)}</tbody>
             </table>
           </details>
         )}
@@ -112,12 +121,23 @@ function TierCard({ t, list, owner, onEdit, onCopy, onArchive }: { t: Tier; list
           <div><h3 lang={lang1()}>{L(t, "name")}</h3><div className="muted" lang={lang2()}>{L2(t, "name")}</div></div>
           {t.recommended && <span className="badge gold"><Star size={12} /> {tr("tier.recommended")}</span>}
         </div>
-        <div className="tier-price">{num(t.price)}<span>{tr("tier.perMonth")}</span></div>
-        <div className="muted" style={{ fontSize: 14 }}>{tr("per.year", { price: kip(t.price * list.yearly_months) })}</div>
-        <div className="tier-once">{tr("tier.oneTime", { price: kip(list.base) })}</div>
-        <div className={`tier-save ${pct !== null ? "good" : "warn"}`}>
-          {tr("tier.listPrice", { price: kip(lp.sum) })} · {pct !== null ? tr("tier.saves", { pct }) : t.price === lp.sum ? tr("tier.sameAsList") : tr("tier.overList", { amt: kip(t.price - lp.sum) })}
-        </div>
+        {t.custom ? (
+          <>
+            <div className="tier-price custom">{tr("tier.custom")}</div>
+            <div className="muted" style={{ fontSize: 14 }}>{tr("tier.customNote")}</div>
+            <div className="tier-once">{tr("tier.oneTime", { price: kip(list.base) })}</div>
+            <div className="tier-save good">{tr("tier.customFrom")}</div>
+          </>
+        ) : (
+          <>
+            <div className="tier-price">{num(t.price)}<span>{tr("tier.perMonth")}</span></div>
+            <div className="muted" style={{ fontSize: 14 }}>{tr("per.year", { price: kip(t.price * list.yearly_months) })}</div>
+            <div className="tier-once">{tr("tier.oneTime", { price: kip(list.base) })}</div>
+            <div className={`tier-save ${pct !== null ? "good" : "warn"}`}>
+              {tr("tier.listPrice", { price: kip(lp.sum) })} · {pct !== null ? tr("tier.saves", { pct }) : t.price === lp.sum ? tr("tier.sameAsList") : tr("tier.overList", { amt: kip(t.price - lp.sum) })}
+            </div>
+          </>
+        )}
         <ul className="tier-limits">
           {UNIT_KEYS.map((k) => <li key={k}><span>{unitLabel(k).name}</span><b>{num(t.limits[k])}</b></li>)}
           {list.options.map((o) => <li key={o.key}><span>{L(o, "name")}</span><b>{L(o.choices[t.options[o.key] ?? 0], "name") || "–"}</b></li>)}
@@ -207,6 +227,8 @@ function TierEditor({ id, initial, list, onClose, onSaved }: { id: string | null
               <tr><td>{tr("editor.serviceLevel")}</td><td>{num(lp.options)}</td></tr>
               <tr className="tot"><td>{tr("editor.onList")}</td><td>{num(lp.sum)}</td></tr>
             </tbody></table>
+            <label className="row" style={{ gap: 10, cursor: "pointer", fontWeight: 600, flexWrap: "nowrap" }}><input type="checkbox" className="cb" checked={t.custom} onChange={(e) => setT({ ...t, custom: e.target.checked })} /> {tr("editor.custom")}</label>
+            {t.custom ? <div className="hint">{tr("editor.customHint")}</div> : <>
             <Field label={tr("editor.tierPrice")}><Num value={t.price} step={50000} width={170} label={tr("editor.tierPriceLabel")} onChange={(n) => setT({ ...t, price: n })} /></Field>
             <div className="row" style={{ gap: 6 }}>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setT({ ...t, price: Math.round((lp.sum * (1 - off / 100)) / 10000) * 10000 })}>{tr("editor.setToList")}</button>
@@ -215,6 +237,7 @@ function TierEditor({ id, initial, list, onClose, onSaved }: { id: string | null
             <div className={`tier-save ${pct !== null ? "good" : "warn"}`}>{pct !== null ? tr("editor.saves", { pct, amt: kip(lp.sum - t.price) }) : t.price === lp.sum ? tr("editor.same") : tr("editor.more", { amt: kip(t.price - lp.sum) })}</div>
             <div className="qyear">{kip(t.price * list.yearly_months)} <span>{tr("editor.aYear", { n: list.yearly_months })}</span></div>
             <div className="hint" style={{ marginTop: -8 }}>{tr("editor.firstBill", { total: kip(lp.base + t.price), fee: kip(lp.base), month: kip(t.price) })}</div>
+            </>}
             <label className="row" style={{ gap: 10, cursor: "pointer", fontWeight: 600 }}><input type="checkbox" className="cb" checked={t.recommended} onChange={(e) => setT({ ...t, recommended: e.target.checked })} /> {tr("editor.recommended")}</label>
             {save.isError && <div className="alert danger" role="alert">{errText(save.error)}</div>}
             <div className="row" style={{ justifyContent: "flex-end" }}>

@@ -26,13 +26,14 @@
 .sec-h { font-size: 18px; margin: 8px 0 12px; display: flex; gap: 10px; align-items: baseline; }
 .sec-h .muted { font-size: 14px; font-weight: 600; font-family: var(--font-body); }
 .num-in { font-variant-numeric: tabular-nums; text-align: right; }
-.tier-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.tier-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .tier { border-top: 4px solid var(--line-strong); }
 .tier.rec { border-top-color: var(--accent, var(--primary)); }
 .tier-body { padding: 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .tier h3 { font-size: 20px; margin: 0; }
 .tier-price { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .tier-price span { font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--muted); }
+.tier-price.custom { font-family: var(--font-body); font-size: 26px; }
 .tier-save { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px; }
 .tier-save.good { background: var(--good-soft); color: var(--good); }
 .tier-save.warn { background: var(--warn-soft); color: var(--warn); }

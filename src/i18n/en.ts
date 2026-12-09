@@ -196,6 +196,17 @@ export const en = {
   "tier.duplicate": "Duplicate",
   "tier.archive": "Archive",
   "tier.archiveHint": "Stop selling this tier. Schools on it keep their plan.",
+  "tier.custom": "Price on request",
+  "tier.customNote": "We calculate the price for each school from what it needs.",
+  "tier.customFrom": "A starting point. The amounts are agreed with each school.",
+  "editor.custom": "Custom tier: no fixed price, calculated per school",
+  "editor.customHint": "The amounts on the left are a starting point. You type each school's price when you assign the plan.",
+  "pricing.reset": "Reset to template",
+  "pricing.resetConfirm": "Archive the {n} tiers on sale and put the template tiers (Starter, Standard, Pro, Custom) on sale? Schools keep the plans they have.",
+  "pricing.resetDone": "The template tiers are on sale. The old ones are under Archived tiers.",
+  "plan.customOption": "{name}: price on request",
+  "plan.customPrice": "This school's price, per month (₭)",
+  "plan.customHint": "Custom tier: type the price and amounts you worked out for this school.",
 
   // tier editor
   "editor.editTitle": "Edit {name}",

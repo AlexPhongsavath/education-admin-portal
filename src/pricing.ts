@@ -27,6 +27,8 @@ export interface TierInput extends Named {
   options: Record<string, number>;
   price: number;
   recommended: boolean;
+  /** No fixed price: calculated per school and typed in when the plan is assigned. */
+  custom: boolean;
 }
 export interface Tier extends TierInput { id: string; sort: number; archived_at: string | null; schools: number }
 export interface PricingData { list: PriceList; updated_at: string | null; tiers: Tier[]; defaults: PriceList }
@@ -36,7 +38,7 @@ export interface SchoolPlan {
   starts_at: string | null;
   ends_at: string | null;
   assigned_at?: string;
-  snapshot: { tier_name_en: string; tier_name_la: string; monthly: number; yearly: number; yearly_months: number; list_price: number; platform_fee?: number; limits: Units };
+  snapshot: { tier_name_en: string; tier_name_la: string; monthly: number; yearly: number; yearly_months: number; list_price: number; platform_fee?: number; limits: Units; custom?: boolean };
 }
 
 export function listPrice(p: PriceList, t: Pick<TierInput, "limits" | "options">) {
