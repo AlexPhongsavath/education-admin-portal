@@ -14,7 +14,7 @@
   "workers_dev": false,
   "observability": { "enabled": true },
   "routes": [
-    // A Custom Domain: Cloudflare creates the DNS record and certificate, and it wins over the site's *.<base> route.
-    { "pattern": "admin.REPLACE_WITH_BASE_DOMAIN", "custom_domain": true }
+    // A Custom Domain: Cloudflare creates the DNS record and certificate. Check the name is free first (DEPLOY.md).
+    { "pattern": "edu-admin.enjoydee.com", "custom_domain": true }
   ]
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, DollarSign, ExternalLink, GraduationCap, Globe, HardDrive, KeyRound, LogOut, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Building2, Check, CircleAlert, Copy, DollarSign, ExternalLink, GraduationCap, Globe, HardDrive, KeyRound, LogOut, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, fmtDate, fmtSize, getToken, setToken, setUnauthorized, type Admin, type Overview, type Tenant } from "./api";
 
@@ -105,10 +105,48 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return <label className="field"><span className="label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>;
 }
 
+interface SlugCheck {
+  ok: boolean;
+  reason: string | null;
+  auto: boolean;
+}
+
+/** Checks the subdomain as the owner types: other schools, reserved names, and (in production) the Cloudflare zone shared with the POS. */
+function useSlugCheck(slug: string) {
+  const [debounced, setDebounced] = useState(slug);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(slug), 400);
+    return () => clearTimeout(t);
+  }, [slug]);
+  const q = useQuery({
+    queryKey: ["slug-check", debounced],
+    queryFn: () => api<SlugCheck>(`/slug-check?slug=${encodeURIComponent(debounced)}`),
+    enabled: debounced.length > 0,
+    staleTime: 10_000,
+  });
+  return { ...q, settled: debounced === slug && !q.isFetching };
+}
+
+function SlugStatus({ slug, base, check }: { slug: string; base: string; check: ReturnType<typeof useSlugCheck> }) {
+  if (!slug) return null;
+  if (!check.settled || !check.data) return <span className="hint" aria-live="polite">Checking {slug}.{base}…</span>;
+  return check.data.ok ? (
+    <span className="hint" aria-live="polite" style={{ color: "var(--good)", display: "flex", gap: 6, alignItems: "center" }}>
+      <Check size={16} aria-hidden /> {slug}.{base} is free{check.data.auto ? ". It will be connected to the school's site when you create it." : "."}
+    </span>
+  ) : (
+    <span className="hint" role="alert" style={{ color: "var(--danger)", display: "flex", gap: 6, alignItems: "center" }}>
+      <CircleAlert size={16} aria-hidden /> {check.data.reason}
+    </span>
+  );
+}
+
 function CreateSchool({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (id: string) => void }) {
   const qc = useQueryClient();
   const [f, setF] = useState({ slug: "", name_la: "", name_en: "", brand: PRESETS[0]!, admin_login: "admin", admin_email: "", admin_pin: newPin(), plan_note: "" });
   const [done, setDone] = useState<Tenant | null>(null);
+  const check = useSlugCheck(f.slug);
+  const slugBlocked = !!f.slug && check.settled && check.data?.ok === false;
   const m = useMutation({
     mutationFn: () => api<Tenant>("/tenants", { body: { ...f, admin_email: f.admin_email || null, plan_note: f.plan_note || null } }),
     onSuccess: (x) => (void qc.invalidateQueries(), setDone(x)),
@@ -126,15 +164,16 @@ function CreateSchool({ base, onClose, onCreated }: { base: string; onClose: () 
     );
   }
   return (
-    <Modal title="New school" onClose={onClose} foot={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="new-f" disabled={m.isPending}>Create school</button></>}>
+    <Modal title="New school" onClose={onClose} foot={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="new-f" disabled={m.isPending || slugBlocked}>Create school</button></>}>
       <form id="new-f" className="form-grid" onSubmit={submit}>
         {m.isError && <div className="full alert danger" role="alert">{errText(m.error)}</div>}
         <Field label="Name (Lao)"><input className="input" lang="lo" value={f.name_la} onChange={(e) => setF({ ...f, name_la: e.target.value })} required autoFocus /></Field>
         <Field label="Name (English)"><input className="input" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value, slug: f.slug || "" })} required /></Field>
         <div className="full">
-          <Field label="Web address" hint="Lowercase letters, numbers and dashes. A custom domain can be added later.">
+          <Field label="Web address" hint="Lowercase letters, numbers and dashes. The name is checked against other schools and everything else on the domain.">
             <div className="row" style={{ gap: 0 }}><input className="input mono" style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} placeholder="surgery-nuhs" required /><span className="input mono" style={{ width: "auto", display: "flex", alignItems: "center", borderLeft: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, background: "var(--panel-2)", whiteSpace: "nowrap" }}>.{base}</span></div>
           </Field>
+          <SlugStatus slug={f.slug} base={base} check={check} />
         </div>
         <div className="full field"><span className="label">Starting colour</span>
           <div className="row" role="radiogroup" aria-label="Starting colour">{PRESETS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.brand === c} aria-label={c} onClick={() => setF({ ...f, brand: c })} style={{ width: 34, height: 34, borderRadius: "50%", background: c, border: f.brand === c ? "3px solid var(--text)" : "3px solid transparent", outline: "2px solid var(--panel)", outlineOffset: -5, cursor: "pointer" }} />)}</div>
