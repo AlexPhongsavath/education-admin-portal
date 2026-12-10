@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, CalendarClock, Check, CircleAlert, Copy, DollarSign, ExternalLink, GraduationCap, Globe, HardDrive, KeyRound, LogOut, PauseCircle, PlayCircle, Plus, Power, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { errText, Field, LangSwitch } from "./ui";
+import { errText, Field, LangSwitch, Modal } from "./ui";
+import { MenuSection, SectorPicker } from "./MenuPages";
 import { PricingPage } from "./PricingPage";
 import { daysUntil, kip, renewTerm, UNIT_KEYS, unitLabel, type PricingData, type SchoolPlan, type Units } from "./pricing";
 import { api, fmtDate, fmtSize, getToken, setToken, setUnauthorized, type Admin, type Overview, type SchoolAdmin, type Tenant } from "./api";
@@ -161,7 +162,7 @@ function SlugStatus({ slug, base, check }: { slug: string; base: string; check: 
 
 function CreateSchool({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (id: string) => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ slug: "", name_la: "", name_en: "", brand: PRESETS[0]!, admin_login: "admin", admin_email: "", admin_pin: newPin(), plan_note: "" });
+  const [f, setF] = useState({ slug: "", name_la: "", name_en: "", brand: PRESETS[0]!, admin_login: "admin", admin_email: "", admin_pin: newPin(), plan_note: "", sector: "medical" });
   const [done, setDone] = useState<Tenant | null>(null);
   const check = useSlugCheck(f.slug);
   const slugBlocked = !!f.slug && check.settled && check.data?.ok === false;
@@ -200,6 +201,7 @@ function CreateSchool({ base, onClose, onCreated }: { base: string; onClose: () 
           <div className="row" role="radiogroup" aria-label={t("create.colour")}>{PRESETS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.brand === c} aria-label={c} onClick={() => setF({ ...f, brand: c })} style={{ width: 34, height: 34, borderRadius: "50%", background: c, border: f.brand === c ? "3px solid var(--text)" : "3px solid transparent", outline: "2px solid var(--panel)", outlineOffset: -5, cursor: "pointer" }} />)}</div>
           <span className="hint">{t("create.colourHint")}</span>
         </div>
+        <SectorPicker value={f.sector} onChange={(sector) => setF({ ...f, sector })} />
         <Field label={t("create.adminId")}><input className="input mono" value={f.admin_login} onChange={(e) => setF({ ...f, admin_login: e.target.value.toLowerCase() })} required /></Field>
         <Field label={t("create.pin")}><div className="row"><input className="input mono" value={f.admin_pin} onChange={(e) => setF({ ...f, admin_pin: e.target.value })} minLength={6} required /><button type="button" className="btn btn-outline btn-sm" onClick={() => setF({ ...f, admin_pin: newPin() })}>{t("common.new")}</button></div></Field>
         <div className="full"><Field label={t("create.email")}><input className="input" type="email" value={f.admin_email} onChange={(e) => setF({ ...f, admin_email: e.target.value })} /></Field></div>
@@ -249,6 +251,7 @@ function SchoolDrawer({ t: s, owner, base, onClose }: { t: Tenant; owner: boolea
         <AccessSection s={s} owner={owner} />
         <PlanSection tenant={s} owner={owner} />
         <AdminsSection s={s} owner={owner} base={base} />
+        <MenuSection s={s} owner={owner} />
         <section>
           <h3>{t("drawer.details")}</h3>
           <fieldset disabled={!owner} className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -535,14 +538,3 @@ function PlanSection({ tenant, owner }: { tenant: Tenant; owner: boolean }) {
   );
 }
 
-function Modal({ title, children, foot, onClose, small }: { title: string; children: ReactNode; foot: ReactNode; onClose: () => void; small?: boolean }) {
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div className={`modal${small ? "" : " wide"}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={20} /></button></div>
-        <div className="modal-body">{children}</div>
-        <div className="modal-foot">{foot}</div>
-      </div>
-    </div>
-  );
-}
