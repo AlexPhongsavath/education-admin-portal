@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { errText, Field, LangSwitch, Modal } from "./ui";
 import { MenuSection, SectorPicker } from "./MenuPages";
 import { PricingPage } from "./PricingPage";
+import { TemplatesPage } from "./TemplatesPage";
 import { daysUntil, kip, renewTerm, UNIT_KEYS, unitLabel, type PricingData, type SchoolPlan, type Units } from "./pricing";
 import { api, fmtDate, fmtSize, getToken, setToken, setUnauthorized, type Admin, type Overview, type SchoolAdmin, type Tenant } from "./api";
 import { getLocale, L, L2, lang1, lang2, t } from "./i18n";
@@ -47,6 +48,9 @@ function Login({ onIn }: { onIn: (token: string) => void }) {
   );
 }
 
+const PAGES = ["schools", "pricing", "templates"] as const;
+type Page = (typeof PAGES)[number];
+
 function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
   const owner = me.role === "owner";
   const ov = useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/overview") });
@@ -54,8 +58,8 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [page, setPage] = useState<"schools" | "pricing">(location.hash === "#pricing" ? "pricing" : "schools");
-  const go = (p: "schools" | "pricing") => (setPage(p), history.replaceState(null, "", p === "pricing" ? "#pricing" : "#"));
+  const [page, setPage] = useState<Page>(PAGES.find((p) => location.hash === `#${p}`) ?? "schools");
+  const go = (p: Page) => (setPage(p), history.replaceState(null, "", p === "schools" ? "#" : `#${p}`));
   const rows = (list.data ?? []).filter((x) => !q || `${x.slug} ${x.name_en} ${x.name_la} ${x.domains.join(" ")}`.toLowerCase().includes(q.toLowerCase()));
   const sel = list.data?.find((x) => x.id === open) ?? null;
   return (
@@ -67,6 +71,7 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
           <nav className="p-nav" aria-label={t("nav.sections")} style={{ flex: 1, marginLeft: 16 }}>
             <button aria-current={page === "schools" ? "page" : undefined} onClick={() => go("schools")}>{t("nav.schools")}</button>
             <button aria-current={page === "pricing" ? "page" : undefined} onClick={() => go("pricing")}>{t("nav.pricing")}</button>
+            <button aria-current={page === "templates" ? "page" : undefined} onClick={() => go("templates")}>{t("nav.templates")}</button>
           </nav>
           <LangSwitch />
           <span className="muted" style={{ fontSize: 14 }}>{me.name} <span className="badge">{roleName(me.role)}</span></span>
@@ -74,7 +79,7 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
         </div>
       </header>
       <main className="p-main">
-        {page === "pricing" ? <PricingPage owner={owner} /> : <>
+        {page === "pricing" ? <PricingPage owner={owner} /> : page === "templates" ? <TemplatesPage owner={owner} /> : <>
         <div className="kpis">
           <Kpi icon={<Building2 size={16} />} label={t("kpi.schools")} value={ov.data ? String(ov.data.tenants.n) : "–"} sub={ov.data ? t("kpi.active", { n: ov.data.tenants.active ?? 0 }) : ""} />
           <Kpi icon={<Users size={16} />} label={t("kpi.users")} value={ov.data ? String(ov.data.totals.users) : "–"} />
@@ -162,7 +167,7 @@ function SlugStatus({ slug, base, check }: { slug: string; base: string; check: 
 
 function CreateSchool({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (id: string) => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ slug: "", name_la: "", name_en: "", brand: PRESETS[0]!, admin_login: "admin", admin_email: "", admin_pin: newPin(), plan_note: "", sector: "medical" });
+  const [f, setF] = useState({ slug: "", name_la: "", name_en: "", brand: PRESETS[0]!, admin_login: "admin", admin_email: "", admin_pin: newPin(), plan_note: "", sector: "" });
   const [done, setDone] = useState<Tenant | null>(null);
   const check = useSlugCheck(f.slug);
   const slugBlocked = !!f.slug && check.settled && check.data?.ok === false;
