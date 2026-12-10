@@ -130,3 +130,4 @@
 /* Pricing → Export menu: one line per file type. */
 .export-pop { min-width: 320px; }
 .export-pop .mi { white-space: nowrap; }
+.school-logo { border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); flex: none; }

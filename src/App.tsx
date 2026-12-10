@@ -101,7 +101,7 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
               {!list.isLoading && rows.length === 0 && <tr><td colSpan={8} className="muted">{t("schools.empty")}</td></tr>}
               {rows.map((x) => (
                 <tr key={x.id} onClick={() => setOpen(x.id)} style={{ cursor: "pointer" }}>
-                  <td><b lang={lang1()}>{L(x, "name")}</b><div className="muted" style={{ fontSize: 13 }} lang={lang2()}>{L2(x, "name")}</div></td>
+                  <td><div className="row" style={{ gap: 12, flexWrap: "nowrap" }}><SchoolLogo s={x} /><div><b lang={lang1()}>{L(x, "name")}</b><div className="muted" style={{ fontSize: 13 }} lang={lang2()}>{L2(x, "name")}</div></div></div></td>
                   <td><span className="mono">{x.slug}.{me.base_domain}</span>{x.domains.map((d) => <div key={d} className="mono muted">{d}</div>)}</td>
                   <td className="num">{x.users}</td><td className="num">{x.classes}</td><td className="num">{fmtSize(x.bytes)}</td>
                   <td>{x.plan ?? <span className="muted">{t("common.none")}</span>}{x.ends_at && <div className="muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>{t("status.endsOn", { date: fmtDate(x.ends_at) })}</div>}</td>
@@ -121,6 +121,14 @@ function Portal({ me, onSignOut }: { me: Admin; onSignOut: () => void }) {
       {sel && <SchoolDrawer t={sel} owner={owner} base={me.base_domain} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+/** The school's own logo (uploaded in its Settings), or the generic school icon. */
+function SchoolLogo({ s, size = 40 }: { s: Tenant; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [s.logo_url]);
+  if (!s.logo_url || broken) return <span className="p-logo" style={{ width: size, height: size }} aria-hidden><GraduationCap size={size * 0.55} /></span>;
+  return <img className="school-logo" src={s.logo_url} alt="" width={size} height={size} onError={() => setBroken(true)} />;
 }
 
 function Kpi({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
@@ -238,6 +246,7 @@ function SchoolDrawer({ t: s, owner, base, onClose }: { t: Tenant; owner: boolea
       <div className="scrim" onClick={onClose} />
       <aside className="drawer-r" role="dialog" aria-label={L(s, "name")}>
         <header>
+          <SchoolLogo s={s} size={48} />
           <div style={{ flex: 1, minWidth: 0 }}><h2 style={{ fontSize: 20 }} lang={lang1()}>{L(s, "name")}</h2><div className="muted" lang={lang2()}>{L2(s, "name")}</div></div>
           <a className="btn btn-outline btn-sm" href={s.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /> {t("drawer.openSite")}</a>
           <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={20} /></button>

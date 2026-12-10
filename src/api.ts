@@ -45,6 +45,7 @@ export interface Tenant {
   plan: string | null;
   ends_at: string | null;
   url: string;
+  logo_url: string | null;
 }
 export interface Overview {
   tenants: { n: number; active: number };
